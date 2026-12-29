@@ -132,7 +132,7 @@ class UsagePollingService : Service() {
             client.newCall(request).execute().use { response ->
                 when (response.code) {
                     200 -> response.body?.string()?.let { persist(account, UsageParser.parse(it, System.currentTimeMillis()), active, label) }
-                    401, 403 -> expire(account, active, label)
+                    401, 403 -> if (signedOut(response.code, response.header("Content-Type"))) expire(account, active, label) else offline(k)
                     else -> offline(k)
                 }
             }
@@ -183,8 +183,7 @@ class UsagePollingService : Service() {
                     CodexUsageParser.parse(body, System.currentTimeMillis())?.let { persist(account, it, active, label) } ?: offline(k)
                     refreshCodexAnalytics(current)
                 }
-                // A Cloudflare challenge is also a 403, but an HTML one; only an API rejection means the login is gone.
-                code == 401 || (code == 403 && json) -> expire(account, active, label)
+                signedOut(code, if (json) "json" else null) -> expire(account, active, label)
                 else -> offline(k)
             }
         } catch (_: Exception) {
@@ -340,6 +339,9 @@ class UsagePollingService : Service() {
         fun stop(context: Context) = context.stopService(Intent(context, UsagePollingService::class.java))
     }
 }
+
+/** Whether a response means the login is gone. A Cloudflare challenge is also a 403, but an HTML one; only an API rejection counts. */
+internal fun signedOut(code: Int, contentType: String?) = code == 401 || (code == 403 && contentType.orEmpty().contains("json", ignoreCase = true))
 
 object UsageParser {
     fun parse(body: String, now: Long): UsageSnapshot {
