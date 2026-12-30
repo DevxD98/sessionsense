@@ -1,6 +1,7 @@
 package com.sessionsense.session_sense
 
 import android.annotation.SuppressLint
+import android.view.ViewGroup
 import android.webkit.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -145,6 +146,8 @@ private fun withBridge(js: String) = """
             AndroidView(factory = { context ->
                 WebView(context).apply {
                     webView = this
+                    // Without this Compose measures it as wrap_content, and pages sized to the viewport (chatgpt.com) collapse to nothing.
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                     settings.userAgentString = WEB_USER_AGENT
                     CookieManager.getInstance().setAcceptCookie(true)
